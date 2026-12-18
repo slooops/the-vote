@@ -46,8 +46,9 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Nominations are closed" }, { status: 400 });
   }
 
-  // Check nomination count vs max_nominations
-  const maxNoms = session[0].max_nominations || 1;
+  // Check nomination count vs max_nominations. 0 means unlimited, so this
+  // must not use `|| 1` — that turned "unlimited" back into a limit of 1.
+  const maxNoms = Number(session[0].max_nominations ?? 1);
   const existing = await sql(
     `SELECT * FROM tv_nominations WHERE session_id = $1 AND nominated_by_token = $2`,
     [session_id, voter_token]
@@ -57,14 +58,11 @@ export async function POST(req: NextRequest) {
   const replaceId = body.replace_id;
   if (replaceId) {
     await sql(`DELETE FROM tv_nominations WHERE id = $1 AND nominated_by_token = $2`, [replaceId, voter_token]);
-  } else if (existing.length >= maxNoms) {
-    // 0 = unlimited
-    if (maxNoms !== 0) {
-      return NextResponse.json(
-        { error: `You've already used all ${maxNoms} nomination${maxNoms > 1 ? "s" : ""}`, existing: existing[0] },
-        { status: 409 }
-      );
-    }
+  } else if (maxNoms !== 0 && existing.length >= maxNoms) {
+    return NextResponse.json(
+      { error: `You've already used all ${maxNoms} nomination${maxNoms > 1 ? "s" : ""}`, existing: existing[0] },
+      { status: 409 }
+    );
   }
 
   const id = nanoid(10);

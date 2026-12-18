@@ -21,7 +21,8 @@ export async function POST(req: NextRequest) {
     "Peacock",
   ];
 
-  const maxNoms = max_nominations || 1;
+  // 0 = unlimited, so keep it rather than letting `|| 1` turn it into 1.
+  const maxNoms = Number.isInteger(max_nominations) && max_nominations >= 0 ? max_nominations : 1;
 
   await sql(
     `INSERT INTO tv_sessions (id, name, type, admin_token, streaming_services, max_nominations)
